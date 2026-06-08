@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Watt’sche Dampfmaschine – digitales Modell</title>
+  <style>
+    :root {
+      --bg: #14110d;
+      --panel: rgba(255, 248, 230, 0.08);
+      --panel-strong: rgba(255, 248, 230, 0.14);
+      --ink: #f4e7c7;
+      --muted: #c7b891;
+      --brass: #c99235;
+      --brass-dark: #7a4f1e;
+      --iron: #5e6568;
+      --iron-light: #8b9396;
+      --wood: #7a4a28;
+      --wood-light: #b66f3a;
+      --steam: rgba(232, 244, 255, 0.78);
+      --blue: #6aa9d8;
+      --red: #d46a42;
+      --green: #75a36b;
+      --line: rgba(244, 231, 199, 0.22);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 20% 0%, rgba(201, 146, 53, 0.22), transparent 32rem),
+        radial-gradient(circle at 75% 25%, rgba(106, 169, 216, 0.12), transparent 28rem),
+        linear-gradient(180deg, #221b13 0%, #14110d 54%, #0d0b09 100%);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .app {
+      width: min(1440px, 100%);
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    header {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 16px;
+      align-items: end;
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: clamp(2rem, 3.3vw, 4rem);
+      line-height: 0.95;
+      letter-spacing: -0.045em;
+      font-weight: 800;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      max-width: 920px;
+      font-size: clamp(1rem, 1.2vw, 1.2rem);
+      line-height: 1.55;
+    }
+
+    .badge {
+      justify-self: end;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.06);
+      padding: 10px 14px;
+      border-radius: 999px;
+      color: #f7ddb0;
+      white-space: nowrap;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.24);
+      font-size: 0.95rem;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 340px;
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    .stage-card, .side-card {
+      border: 1px solid var(--line);
+      background: linear-gradient(180deg, rgba(255,255,255,0.075), rgba(255,255,255,0.035));
+      border-radius: 26px;
+      box-shadow: 0 24px 70px rgba(0,0,0,0.38);
+      overflow: hidden;
+    }
+
+    .stage-card {
+      position: relative;
+      min-height: 660px;
+    }
+
+    .toolbar {
+      position: absolute;
+      z-index: 10;
+      left: 18px;
+      right: 18px;
+      top: 18px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+
+    .toolbar > * { pointer-events: auto; }
+
+    button, .toggle-pill {
+      font: inherit;
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: rgba(20, 17, 13, 0.64);
+      backdrop-filter: blur(10px);
+      padding: 9px 13px;
+      cursor: pointer;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 8px 22px rgba(0,0,0,0.22);
+    }
+
+    button:hover, .toggle-pill:hover { background: rgba(255,255,255,0.10); }
+
+    .toggle-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      user-select: none;
+    }
+
+    .toggle-pill input { accent-color: var(--brass); }
+
+    .sliders {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      align-items: center;
+    }
+
+    .slider-box {
+      display: grid;
+      grid-template-columns: auto 120px;
+      gap: 8px;
+      align-items: center;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 8px 10px 8px 13px;
+      background: rgba(20,17,13,0.62);
+      backdrop-filter: blur(10px);
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    input[type="range"] { accent-color: var(--brass); }
+
+    svg {
+      width: 100%;
+      height: 100%;
+      min-height: 660px;
+      display: block;
+      background:
+        radial-gradient(circle at 30% 22%, rgba(255, 232, 176, 0.08), transparent 28%),
+        linear-gradient(180deg, rgba(255,255,255,0.02), transparent 40%);
+    }
+
+    .side-card {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .side-card h2 {
+      margin: 0;
+      font-size: 1.35rem;
+      letter-spacing: -0.02em;
+    }
+
+    .side-card p, .side-card li {
+      color: var(--muted);
+      line-height: 1.5;
+      font-size: 0.98rem;
+    }
+
+    .side-card p { margin: 0; }
+
+    .info-box {
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: rgba(0,0,0,0.18);
+      padding: 14px;
+    }
+
+    .step-title {
+      color: #ffd992;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .legend {
+      display: grid;
+      grid-template-columns: 18px 1fr;
+      gap: 9px;
+      align-items: start;
+      margin-top: 2px;
+    }
+
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      margin-top: 5px;
+      background: var(--brass);
+    }
+
+    .dot.steam { background: #dcefff; }
+    .dot.condense { background: var(--blue); }
+    .dot.motion { background: var(--red); }
+    .dot.power { background: var(--green); }
+
+    .credit {
+      margin-top: auto;
+      color: rgba(244,231,199,0.55);
+      font-size: 0.84rem;
+      border-top: 1px solid var(--line);
+      padding-top: 12px;
+    }
+
+    .part-label {
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 15px;
+      fill: #f8e9c8;
+      paint-order: stroke;
+      stroke: rgba(13, 11, 9, 0.86);
+      stroke-width: 4px;
+      stroke-linejoin: round;
+      font-weight: 700;
+      transition: opacity .2s ease;
+    }
+
+    .label-line {
+      stroke: rgba(248, 233, 200, 0.65);
+      stroke-width: 1.5;
+      stroke-dasharray: 4 4;
+      transition: opacity .2s ease;
+    }
+
+    .hide-labels .part-label, .hide-labels .label-line { opacity: 0; }
+
+    .metal-stroke { stroke: #2b2d2d; stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; }
+    .thin-stroke { stroke: #2b2d2d; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+    .steam-line { stroke: var(--steam); stroke-width: 9; stroke-linecap: round; fill: none; filter: url(#glow); }
+    .water-line { stroke: rgba(98, 173, 220, 0.82); stroke-width: 7; stroke-linecap: round; fill: none; filter: url(#blueGlow); }
+
+    .rivets circle { fill: #2d2520; opacity: .72; }
+
+    @keyframes flame {
+      0%, 100% { transform: skewX(-2deg) scaleX(.96); opacity: .78; }
+      35% { transform: skewX(2.5deg) scaleX(1.04); opacity: .96; }
+      70% { transform: skewX(-1deg) scaleX(1.01); opacity: .88; }
+    }
+
+    @keyframes steamPulse {
+      0% { opacity: .15; stroke-dashoffset: 0; }
+      45% { opacity: .85; }
+      100% { opacity: .22; stroke-dashoffset: -80; }
+    }
+
+    @keyframes bubble {
+      0% { transform: translateY(0); opacity: .1; }
+      45% { opacity: .75; }
+      100% { transform: translateY(-36px); opacity: 0; }
+    }
+
+    .flame { transform-origin: center bottom; transform-box: fill-box; animation: flame .7s infinite ease-in-out; }
+    .steam-flow { stroke-dasharray: 18 18; animation: steamPulse 1.2s infinite linear; }
+    .bubble { animation: bubble 1.8s infinite ease-out; }
+    .bubble:nth-child(2) { animation-delay: .35s; }
+    .bubble:nth-child(3) { animation-delay: .7s; }
+    .bubble:nth-child(4) { animation-delay: 1.05s; }
+    .paused .flame, .paused .steam-flow, .paused .bubble { animation-play-state: paused; }
+
+    .hot { fill: url(#hotGradient); }
+    .brass { fill: url(#brassGradient); }
+    .iron { fill: url(#ironGradient); }
+    .wood { fill: url(#woodGradient); }
+
+    @media (max-width: 1100px) {
+      .layout { grid-template-columns: 1fr; }
+      .stage-card { min-height: 620px; }
+      svg { min-height: 620px; }
+      header { grid-template-columns: 1fr; }
+      .badge { justify-self: start; }
+    }
+
+    @media (max-width: 760px) {
+      .app { padding: 14px; }
+      .toolbar { position: static; padding: 12px; background: rgba(0,0,0,0.18); }
+      .stage-card { min-height: auto; }
+      svg { min-height: 500px; }
+      .slider-box { grid-template-columns: 1fr; border-radius: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1>Watt’sche Dampfmaschine</h1>
+        <p class="subtitle">Digitales Modell einer alten Balancier-Dampfmaschine: Der Dampf bewegt den Kolben, der Kolben bewegt den großen Balken, und der Balken treibt über Pleuel und Kurbel ein Schwungrad an. Der wichtige Watt-Punkt ist der separate Kondensator: Er macht die Maschine sparsamer als ältere Newcomen-Maschinen.</p>
+      </div>
+      <div class="badge">historisches Modell · ca. 18./frühes 19. Jahrhundert</div>
+    </header>
+
+    <main class="layout">
+      <section class="stage-card" aria-label="Animiertes Modell einer Watt-Dampfmaschine">
+        <div class="toolbar">
+          <div>
+            <button id="pauseBtn" type="button">Pause</button>
+            <label class="toggle-pill"><input id="labelsToggle" type="checkbox" checked /> Beschriftungen</label>
+            <label class="toggle-pill"><input id="steamToggle" type="checkbox" checked /> Dampf sichtbar</label>
+          </div>
+          <div class="sliders">
+            <label class="slider-box">Tempo <input id="speed" type="range" min="0.2" max="2.8" value="1.05" step="0.05" /></label>
+            <label class="slider-box">Dampfdruck <input id="pressure" type="range" min="0.35" max="1.35" value="0.85" step="0.05" /></label>
+          </div>
+        </div>
+
+        <svg id="machine" viewBox="0 0 1200 720" role="img" aria-labelledby="title desc">
+          <title id="title">Animierte Watt’sche Balancier-Dampfmaschine</title>
+          <desc id="desc">Ein animiertes SVG-Modell zeigt Kessel, Feuerung, Dampfleitung, Ventilkasten, Zylinder, Kolben, Balancier, Pleuelstange, Kurbel, Schwungrad, separaten Kondensator und Pumpe.</desc>
+
+          <defs>
+            <linearGradient id="brassGradient" x1="0" x2="1">
+              <stop offset="0" stop-color="#f1bd64" />
+              <stop offset="0.5" stop-color="#b9762f" />
+              <stop offset="1" stop-color="#f3cf82" />
+            </linearGradient>
+            <linearGradient id="ironGradient" x1="0" x2="1">
+              <stop offset="0" stop-color="#3e4447" />
+              <stop offset="0.5" stop-color="#858d90" />
+              <stop offset="1" stop-color="#343a3d" />
+            </linearGradient>
+            <linearGradient id="woodGradient" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#b97842" />
+              <stop offset="1" stop-color="#5d351f" />
+            </linearGradient>
+            <linearGradient id="hotGradient" x1="0" y1="1" x2="0" y2="0">
+              <stop offset="0" stop-color="#8b2418" />
+              <stop offset="0.48" stop-color="#f07a25" />
+              <stop offset="1" stop-color="#ffe178" />
+            </linearGradient>
+            <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="4" result="blur" />
+              <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+            </filter>
+            <filter id="blueGlow" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="3" result="blur" />
+              <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+            </filter>
+            <pattern id="brick" width="34" height="18" patternUnits="userSpaceOnUse">
+              <rect width="34" height="18" fill="#3a2a20" />
+              <path d="M0 0H34M0 18H34M17 0V18" stroke="rgba(255,255,255,.07)" stroke-width="1" />
+            </pattern>
+          </defs>
+
+          <!-- room / ground -->
+          <rect x="0" y="600" width="1200" height="120" fill="url(#brick)" opacity=".85" />
+          <path d="M45 602H1160" stroke="rgba(244,231,199,.32)" stroke-width="3" />
+          <path d="M80 648H1130" stroke="rgba(0,0,0,.35)" stroke-width="20" stroke-linecap="round" opacity=".55" />
+
+          <!-- boiler and furnace -->
+          <g id="boilerGroup">
+            <rect x="74" y="476" width="228" height="84" rx="18" class="brass metal-stroke" />
+            <ellipse cx="76" cy="518" rx="28" ry="42" class="brass metal-stroke" />
+            <ellipse cx="302" cy="518" rx="28" ry="42" fill="#8b5528" class="metal-stroke" />
+            <rect x="106" y="432" width="164" height="58" rx="16" fill="#715035" class="thin-stroke" />
+            <path d="M128 432V394H244V432" fill="none" stroke="#2b2d2d" stroke-width="10" stroke-linecap="round" />
+            <rect x="92" y="560" width="196" height="36" rx="8" fill="#3c2b20" class="thin-stroke" />
+            <rect x="122" y="575" width="136" height="35" rx="8" fill="#1a1511" class="thin-stroke" />
+            <g class="flame">
+              <path d="M165 594 C145 560 172 552 174 524 C198 555 208 563 196 594 Z" class="hot" />
+              <path d="M206 594 C188 565 216 554 212 532 C242 559 242 575 231 594 Z" class="hot" opacity=".82" />
+              <path d="M187 595 C174 573 196 567 193 548 C214 570 217 580 207 595 Z" fill="#ffe08d" opacity=".92" />
+            </g>
+            <g class="rivets">
+              <circle cx="116" cy="490" r="4"/><circle cx="146" cy="486" r="4"/><circle cx="176" cy="486" r="4"/><circle cx="206" cy="486" r="4"/><circle cx="236" cy="490" r="4"/>
+              <circle cx="116" cy="548" r="4"/><circle cx="146" cy="552" r="4"/><circle cx="176" cy="552" r="4"/><circle cx="206" cy="552" r="4"/><circle cx="236" cy="548" r="4"/>
+            </g>
+            <path d="M228 435 C240 415 246 404 250 390" stroke="rgba(255,255,255,.2)" stroke-width="8" stroke-linecap="round" fill="none" />
+          </g>
+
+          <!-- steam pipe -->
+          <g id="steamGroup">
+            <path d="M276 472 C338 425 360 390 410 378 C438 371 458 376 480 388" class="steam-line steam-flow" />
+            <path d="M276 472 C338 425 360 390 410 378 C438 371 458 376 480 388" fill="none" stroke="#2b2d2d" stroke-width="17" stroke-linecap="round" opacity=".9" />
+            <path d="M276 472 C338 425 360 390 410 378 C438 371 458 376 480 388" fill="none" stroke="#b58b4b" stroke-width="10" stroke-linecap="round" />
+            <path d="M276 472 C338 425 360 390 410 378 C438 371 458 376 480 388" class="steam-line steam-flow" />
+          </g>
+
+          <!-- cylinder and valve chest -->
+          <g id="cylinderGroup">
+            <rect x="405" y="337" width="116" height="236" rx="18" class="iron metal-stroke" />
+            <rect x="424" y="356" width="78" height="196" rx="10" fill="rgba(20,17,13,.38)" stroke="rgba(255,255,255,.12)" stroke-width="2" />
+            <rect x="522" y="376" width="50" height="112" rx="10" class="brass thin-stroke" />
+            <circle cx="547" cy="398" r="8" fill="#2b2d2d" />
+            <circle cx="547" cy="466" r="8" fill="#2b2d2d" />
+            <rect id="slideValve" x="535" y="405" width="24" height="48" rx="6" fill="#f3d28a" stroke="#2b2d2d" stroke-width="3" />
+            <path d="M521 395H571M521 468H571" stroke="#2b2d2d" stroke-width="4" />
+            <rect x="383" y="572" width="162" height="38" rx="8" fill="#3a332d" class="thin-stroke" />
+            <g id="pistonAssembly">
+              <rect id="piston" x="428" y="440" width="70" height="18" rx="5" fill="#d2d7d8" stroke="#222" stroke-width="3" />
+              <line id="pistonRod" x1="463" y1="440" x2="463" y2="225" stroke="#d6dbdc" stroke-width="10" stroke-linecap="round" />
+              <circle id="pistonJoint" cx="463" cy="225" r="11" class="brass thin-stroke" />
+            </g>
+          </g>
+
+          <!-- condenser -->
+          <g id="condenserGroup">
+            <path d="M572 470 C640 493 642 530 594 553 C553 574 512 552 520 516 C524 493 543 480 572 470Z" fill="rgba(69,105,125,.72)" stroke="#25313a" stroke-width="5" />
+            <path d="M550 500 C528 505 509 510 492 526" class="water-line" />
+            <path d="M571 488 C556 512 556 535 572 558" stroke="rgba(255,255,255,.18)" stroke-width="5" fill="none" />
+            <circle class="bubble" cx="570" cy="528" r="5" fill="#dff3ff" opacity=".65" />
+            <circle class="bubble" cx="594" cy="540" r="4" fill="#dff3ff" opacity=".65" />
+            <circle class="bubble" cx="548" cy="540" r="4" fill="#dff3ff" opacity=".65" />
+            <circle class="bubble" cx="582" cy="516" r="3" fill="#dff3ff" opacity=".65" />
+            <path d="M572 488 C575 457 563 439 547 424" stroke="#2b2d2d" stroke-width="9" stroke-linecap="round" fill="none" />
+            <path d="M572 488 C575 457 563 439 547 424" stroke="#93c6e4" stroke-width="5" stroke-linecap="round" fill="none" opacity=".82" />
+          </g>
+
+          <!-- pump / lower old mine hint -->
+          <g id="pumpGroup">
+            <rect x="775" y="455" width="58" height="118" rx="10" fill="#4f5455" class="thin-stroke" />
+            <path d="M804 455V288" stroke="#bbc3c4" stroke-width="9" stroke-linecap="round" />
+            <circle id="pumpJoint" cx="804" cy="288" r="10" class="brass thin-stroke" />
+            <path d="M794 525 C778 535 778 552 794 560 C812 570 836 552 826 535" stroke="#76aad0" stroke-width="6" fill="none" opacity=".76" />
+          </g>
+
+          <!-- central masonry column -->
+          <g id="columnGroup">
+            <rect x="548" y="204" width="55" height="406" fill="url(#brick)" stroke="#211913" stroke-width="5" />
+            <rect x="525" y="592" width="102" height="26" rx="8" fill="#3a2d25" stroke="#211913" stroke-width="4" />
+            <circle cx="576" cy="204" r="34" fill="#3b3f40" stroke="#1e2020" stroke-width="5" />
+            <circle cx="576" cy="204" r="15" class="brass thin-stroke" />
+          </g>
+
+          <!-- flywheel -->
+          <g id="flywheelGroup">
+            <circle cx="928" cy="458" r="112" fill="none" stroke="#2b2d2d" stroke-width="20" />
+            <circle cx="928" cy="458" r="112" fill="none" stroke="#858d90" stroke-width="11" />
+            <circle cx="928" cy="458" r="74" fill="none" stroke="rgba(200,210,212,.34)" stroke-width="4" />
+            <g id="wheelRotating">
+              <line x1="928" y1="458" x2="928" y2="346" stroke="#6d7578" stroke-width="8" stroke-linecap="round" />
+              <line x1="928" y1="458" x2="928" y2="570" stroke="#6d7578" stroke-width="8" stroke-linecap="round" />
+              <line x1="928" y1="458" x2="816" y2="458" stroke="#6d7578" stroke-width="8" stroke-linecap="round" />
+              <line x1="928" y1="458" x2="1040" y2="458" stroke="#6d7578" stroke-width="8" stroke-linecap="round" />
+              <line x1="928" y1="458" x2="849" y2="379" stroke="#6d7578" stroke-width="6" stroke-linecap="round" />
+              <line x1="928" y1="458" x2="1007" y2="537" stroke="#6d7578" stroke-width="6" stroke-linecap="round" />
+              <line x1="928" y1="458" x2="1007" y2="379" stroke="#6d7578" stroke-width="6" stroke-linecap="round" />
+              <line x1="928" y1="458" x2="849" y2="537" stroke="#6d7578" stroke-width="6" stroke-linecap="round" />
+              <circle cx="928" cy="458" r="24" class="brass metal-stroke" />
+              <circle id="crankPinVisual" cx="968" cy="458" r="12" fill="#eac16e" stroke="#202020" stroke-width="4" />
+            </g>
+            <rect x="868" y="573" width="120" height="30" rx="8" fill="#333638" stroke="#1e2020" stroke-width="4" />
+          </g>
+
+          <!-- moving beam and rods drawn after static parts -->
+          <g id="movingLayer">
+            <line id="pumpRodTop" x1="804" y1="288" x2="804" y2="204" stroke="#d2d8d9" stroke-width="8" stroke-linecap="round" />
+            <line id="connectingRod" x1="0" y1="0" x2="0" y2="0" stroke="#cfd7d8" stroke-width="10" stroke-linecap="round" />
+            <line id="connectingRodShadow" x1="0" y1="0" x2="0" y2="0" stroke="#202020" stroke-width="16" stroke-linecap="round" opacity=".88" />
+            <g id="beamGroup">
+              <path id="beam" d="M302 190 C410 162 744 162 850 190 L836 218 C720 198 435 198 316 218 Z" class="wood metal-stroke" />
+              <path d="M340 198 H812" stroke="rgba(255,231,188,.36)" stroke-width="4" stroke-linecap="round" />
+              <circle cx="576" cy="204" r="22" fill="#222" stroke="#d6b06c" stroke-width="7" />
+              <circle id="leftBeamJoint" cx="318" cy="204" r="13" class="brass thin-stroke" />
+              <circle id="rightBeamJoint" cx="838" cy="204" r="13" class="brass thin-stroke" />
+              <circle id="pumpBeamJoint" cx="804" cy="204" r="11" class="brass thin-stroke" />
+            </g>
+          </g>
+
+          <!-- decorative sun-and-planet hint, not mechanically used but labelled as optional historical detail -->
+          <g id="gearHint" opacity=".72">
+            <circle cx="890" cy="414" r="22" fill="none" stroke="#c99235" stroke-width="5" stroke-dasharray="4 3" />
+            <circle cx="928" cy="458" r="28" fill="none" stroke="#c99235" stroke-width="5" stroke-dasharray="4 3" />
+          </g>
+
+          <!-- Labels -->
+          <g id="labels">
+            <line class="label-line" x1="184" y1="432" x2="150" y2="362" />
+            <text class="part-label" x="58" y="356">Kessel mit Feuerung</text>
+
+            <line class="label-line" x1="380" y1="393" x2="335" y2="323" />
+            <text class="part-label" x="254" y="316">Dampfleitung</text>
+
+            <line class="label-line" x1="548" y1="420" x2="625" y2="358" />
+            <text class="part-label" x="631" y="356">Schieberventil</text>
+
+            <line class="label-line" x1="463" y1="430" x2="346" y2="270" />
+            <text class="part-label" x="238" y="266">Zylinder + Kolben</text>
+
+            <line class="label-line" x1="576" y1="186" x2="624" y2="114" />
+            <text class="part-label" x="632" y="112">Balancier / großer Balken</text>
+
+            <line class="label-line" x1="575" y1="525" x2="646" y2="585" />
+            <text class="part-label" x="650" y="596">separater Kondensator</text>
+
+            <line class="label-line" x1="930" y1="346" x2="990" y2="260" />
+            <text class="part-label" x="996" y="258">Schwungrad</text>
+
+            <line class="label-line" x1="804" y1="455" x2="873" y2="318" />
+            <text class="part-label" x="878" y="318">Pumpstange</text>
+
+            <line class="label-line" x1="890" y1="414" x2="940" y2="335" />
+            <text class="part-label" x="944" y="334">Sonnen-und-Planetenrad</text>
+          </g>
+
+          <!-- explanation arrows -->
+          <g id="flowHints" opacity=".85">
+            <path d="M333 454 C379 421 407 400 449 393" fill="none" stroke="rgba(255,225,145,.7)" stroke-width="3" stroke-dasharray="7 8" />
+            <path d="M560 472 C566 490 571 504 575 518" fill="none" stroke="rgba(106,169,216,.74)" stroke-width="3" stroke-dasharray="7 8" />
+          </g>
+        </svg>
+      </section>
+
+      <aside class="side-card">
+        <h2>Was hier anders ist als bei einer „normalen“ Dampfmaschine</h2>
+        <p>Das Modell zeigt keine Lokomotivmaschine und keinen modernen liegenden Zylinder, sondern eine alte Watt’sche Balanciermaschine. Der auffällige Balken oben ist nicht Deko, sondern das zentrale Übertragungsglied.</p>
+
+        <div class="info-box" id="phaseBox">
+          <div class="step-title" id="phaseTitle">1 · Dampf tritt in den Zylinder ein</div>
+          <p id="phaseText">Der Kessel erzeugt Dampf. Über die Leitung und den Schieber gelangt er in den Zylinder und drückt den Kolben.</p>
+        </div>
+
+        <div class="info-box">
+          <div class="legend"><span class="dot steam"></span><p><b>Dampf:</b> Der Kessel liefert Energie in Form von heißem Wasserdampf.</p></div>
+          <div class="legend"><span class="dot motion"></span><p><b>Bewegung:</b> Kolben und Balken wandeln Druck in Auf-und-ab-Bewegung um.</p></div>
+          <div class="legend"><span class="dot power"></span><p><b>Arbeit:</b> Schwungrad und Pumpe machen daraus nutzbare mechanische Arbeit.</p></div>
+          <div class="legend"><span class="dot condense"></span><p><b>Watt-Idee:</b> Im separaten Kondensator wird Dampf abgekühlt. Der Zylinder muss dadurch nicht ständig selbst stark abgekühlt und wieder erhitzt werden.</p></div>
+        </div>
+
+        <div class="info-box">
+          <div class="step-title">Kurz erklärt</div>
+          <p>Die Maschine nutzt Wärmeenergie, um Wasserdampf zu erzeugen. Der Dampfdruck bewegt den Kolben. Diese lineare Bewegung wird über den Balancier auf eine Kurbel und ein Schwungrad übertragen. Das Schwungrad glättet die Bewegung, damit die Maschine gleichmäßiger läuft. Watt verbesserte die ältere Dampfmaschine vor allem durch den getrennten Kondensator und machte sie dadurch deutlich wirtschaftlicher.</p>
+        </div>
+
+        <p class="credit">Hinweis: Diese Dampfmaschine ist vereinfacht dargestellt. Sie ist nicht genau so gebaut wie eine echte alte Dampfmaschine. Sie soll zeigen, was sich bewegt, welche Teile zusammenarbeiten und wie Dampf eine Maschine antreiben kann.</p>
+      </aside>
+    </main>
+  </div>
+
+  <script>
+    const svg = document.getElementById('machine');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const speedInput = document.getElementById('speed');
+    const pressureInput = document.getElementById('pressure');
+    const labelsToggle = document.getElementById('labelsToggle');
+    const steamToggle = document.getElementById('steamToggle');
+    const phaseTitle = document.getElementById('phaseTitle');
+    const phaseText = document.getElementById('phaseText');
+
+    const beamGroup = document.getElementById('beamGroup');
+    const wheelRotating = document.getElementById('wheelRotating');
+    const piston = document.getElementById('piston');
+    const pistonRod = document.getElementById('pistonRod');
+    const pistonJoint = document.getElementById('pistonJoint');
+    const slideValve = document.getElementById('slideValve');
+    const connectingRod = document.getElementById('connectingRod');
+    const connectingRodShadow = document.getElementById('connectingRodShadow');
+    const crankPinVisual = document.getElementById('crankPinVisual');
+    const pumpRodTop = document.getElementById('pumpRodTop');
+    const pumpJoint = document.getElementById('pumpJoint');
+    const steamGroup = document.getElementById('steamGroup');
+
+    let paused = false;
+    let last = performance.now();
+    let theta = 0;
+
+    const PIVOT = { x: 576, y: 204 };
+    const leftLocal = { x: -258, y: 0 };
+    const rightLocal = { x: 262, y: 0 };
+    const pumpLocal = { x: 228, y: 0 };
+    const WHEEL = { x: 928, y: 458 };
+    const crankRadius = 43;
+    const beamAmp = 8.8; // degrees
+
+    function rotatePoint(local, deg) {
+      const r = deg * Math.PI / 180;
+      const cos = Math.cos(r);
+      const sin = Math.sin(r);
+      return {
+        x: PIVOT.x + local.x * cos - local.y * sin,
+        y: PIVOT.y + local.x * sin + local.y * cos
+      };
+    }
+
+    function setLine(line, x1, y1, x2, y2) {
+      line.setAttribute('x1', x1.toFixed(1));
+      line.setAttribute('y1', y1.toFixed(1));
+      line.setAttribute('x2', x2.toFixed(1));
+      line.setAttribute('y2', y2.toFixed(1));
+    }
+
+    function updatePhase(theta) {
+      const p = ((theta % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      if (p < Math.PI / 2) {
+        phaseTitle.textContent = '1 · Dampf tritt in den Zylinder ein';
+        phaseText.textContent = 'Der Schieber gibt den Weg frei. Dampf aus dem Kessel drückt auf den Kolben und setzt den Balken in Bewegung.';
+      } else if (p < Math.PI) {
+        phaseTitle.textContent = '2 · Der Balancier überträgt die Kraft';
+        phaseText.textContent = 'Der große Balken kippt um seinen mittleren Drehpunkt. Aus der Kolbenbewegung wird eine kräftige Hebelbewegung.';
+      } else if (p < Math.PI * 1.5) {
+        phaseTitle.textContent = '3 · Kondensation erzeugt Unterdruck';
+        phaseText.textContent = 'Dampf wird in den separaten Kondensator geleitet und dort abgekühlt. Dadurch entsteht ein Unterdruck, der den Kolbenhub unterstützt.';
+      } else {
+        phaseTitle.textContent = '4 · Schwungrad glättet die Bewegung';
+        phaseText.textContent = 'Pleuel, Kurbel und Schwungrad machen aus dem Auf und Ab eine gleichmäßigere Drehbewegung. So kann Arbeit an Pumpen oder Maschinen abgegeben werden.';
+      }
+    }
+
+    function animate(now) {
+      const dt = Math.min(0.04, (now - last) / 1000);
+      last = now;
+
+      if (!paused) {
+        const speed = Number(speedInput.value);
+        const pressure = Number(pressureInput.value);
+        theta += dt * speed * 2.15;
+
+        const beamDeg = Math.sin(theta) * beamAmp * pressure;
+        beamGroup.setAttribute('transform', `rotate(${beamDeg.toFixed(3)} ${PIVOT.x} ${PIVOT.y})`);
+
+        const left = rotatePoint(leftLocal, beamDeg);
+        const right = rotatePoint(rightLocal, beamDeg);
+        const pumpTop = rotatePoint(pumpLocal, beamDeg);
+
+        const pistonY = 447 + (left.y - PIVOT.y) * 1.62;
+        piston.setAttribute('y', (pistonY).toFixed(1));
+        pistonRod.setAttribute('x1', left.x.toFixed(1));
+        pistonRod.setAttribute('y1', left.y.toFixed(1));
+        pistonRod.setAttribute('x2', left.x.toFixed(1));
+        pistonRod.setAttribute('y2', (pistonY + 2).toFixed(1));
+        pistonJoint.setAttribute('cx', left.x.toFixed(1));
+        pistonJoint.setAttribute('cy', left.y.toFixed(1));
+
+        const crankAngle = theta + Math.PI * 0.16;
+        const pin = {
+          x: WHEEL.x + Math.cos(crankAngle) * crankRadius,
+          y: WHEEL.y + Math.sin(crankAngle) * crankRadius
+        };
+        wheelRotating.setAttribute('transform', `rotate(${(crankAngle * 180 / Math.PI).toFixed(2)} ${WHEEL.x} ${WHEEL.y})`);
+        // Der sichtbare Kurbelzapfen liegt im rotierenden Schwungrad-Gruppenlayer.
+        // Seine Ausgangsposition bleibt fest; die Gruppenrotation setzt ihn an dieselbe globale Pin-Position.
+
+        // shadow first, visible rod second
+        setLine(connectingRodShadow, right.x, right.y, pin.x, pin.y);
+        setLine(connectingRod, right.x, right.y, pin.x, pin.y);
+
+        const pumpBottomY = 455 + (pumpTop.y - PIVOT.y) * 0.55;
+        setLine(pumpRodTop, pumpTop.x, pumpTop.y, 804, pumpBottomY);
+        pumpJoint.setAttribute('cx', pumpTop.x.toFixed(1));
+        pumpJoint.setAttribute('cy', pumpTop.y.toFixed(1));
+
+        const valveY = 405 + Math.sin(theta + Math.PI / 2) * 17;
+        slideValve.setAttribute('y', valveY.toFixed(1));
+
+        const steamOpacity = steamToggle.checked ? (0.45 + pressure * 0.35) : 0;
+        steamGroup.style.opacity = steamOpacity;
+        document.querySelectorAll('.steam-flow').forEach(el => {
+          el.style.animationDuration = `${(1.25 / Math.max(0.35, speed)).toFixed(2)}s`;
+        });
+
+        updatePhase(theta);
+      }
+      requestAnimationFrame(animate);
+    }
+
+    pauseBtn.addEventListener('click', () => {
+      paused = !paused;
+      pauseBtn.textContent = paused ? 'Weiter' : 'Pause';
+      svg.classList.toggle('paused', paused);
+    });
+
+    labelsToggle.addEventListener('change', () => {
+      svg.classList.toggle('hide-labels', !labelsToggle.checked);
+    });
+
+    steamToggle.addEventListener('change', () => {
+      steamGroup.style.opacity = steamToggle.checked ? 1 : 0;
+    });
+
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
